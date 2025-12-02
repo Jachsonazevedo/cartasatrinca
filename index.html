@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Schola da Mente - Super Trinca</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fontes Otimizadas -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Serif:wght@700&display=swap" rel="stylesheet">
+
+    <!-- Babel para traduzir React no navegador -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Import Map para bibliotecas -->
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18.2.0",
+        "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+        "lucide-react": "https://esm.sh/lucide-react@0.263.1"
+      }
+    }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+        }
+        .font-serif { font-family: 'Noto Serif', serif; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- CÓDIGO DO JOGO (React) -->
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { 
+            Heart, Star, Trophy, Settings, RotateCcw, ArrowLeft, 
+            HelpCircle, Check, X, Menu, Volume2, VolumeX, 
+            User, Brain, Smile, Home
+        } from 'lucide-react';
+
+        // --- DADOS E CONSTANTES ---
+
+        const LEVELS = {
+            easy: { name: 'Fácil', label: 'Zero Pressão', handSize: 5, target: 3 },
+            medium: { name: 'Médio', label: 'Desafio Moderado', handSize: 6, target: 5 },
+            hard: { name: 'Avançado', label: 'Mestre da Lógica', handSize: 7, target: 8 }
+        };
+
+        const NPCS = {
+            sereno: { name: 'Mestre Sereno', style: 'text-blue-700 bg-blue-50', icon: Brain, quotes: { start: "Respire... você consegue, {name}.", win: "Excelente escolha.", near: "Mantenha a calma, está quase lá." } },
+            alegria: { name: 'Dona Alegria', style: 'text-pink-700 bg-pink-50', icon: Smile, quotes: { start: "Vamos nos divertir, {name}!", win: "Aí sim! Ê trinca bonita!", near: "Ui! Senti a energia, hein!" } },
+            clarao: { name: 'Prof. Clarão', style: 'text-yellow-800 bg-yellow-50', icon: Star, quotes: { start: "Observe os padrões, {name}.", win: "Pensamento afiado!", near: "Analise bem, faltou um detalhe." } }
+        };
+
+        const THEMES = [
+            { id: 'kitchen', name: 'Cozinha', icons: ['🍳', '🥄', '🏺', '🧂', '🥣', '🍽️'] },
+            { id: 'fruits', name: 'Frutas', icons: ['🍎', '🍌', '🍇', '🍊', '🍓', '🍍'] },
+            { id: 'animals', name: 'Animais Domésticos', icons: ['🐶', '🐱', '🐰', '🐹', '🦜', '🐢'] },
+            { id: 'wild', name: 'Animais Selvagens', icons: ['🦁', '🐘', '🦒', '🦓', '🐯', '🐒'] },
+            { id: 'garden', name: 'Coisas do Jardim', icons: ['🌻', '🌷', '🌳', '🍂', '🍄', '🌵'] },
+            { id: 'tools', name: 'Ferramentas', icons: ['🔨', '🔧', '🪛', '🪚', '🔩', '📏'] },
+            { id: 'sports', name: 'Esportes', icons: ['⚽', '🏀', '🎾', '🏐', '🏉', '🎱'] },
+            { id: 'music', name: 'Instrumentos', icons: ['🎸', '🎹', '🎺', '🎻', '🥁', '🎷'] },
+            { id: 'travel', name: 'Viagem', icons: ['✈️', '🧳', '🗽', '🗺️', '📸', '🏖️'] },
+            { id: 'space', name: 'Estrelas e Planetas', icons: ['🌍', '🌕', '⭐', '🚀', '🪐', '☄️'] },
+            { id: 'office', name: 'Escritório', icons: ['📎', '✏️', '💻', '📁', '✂️', '📌'] },
+            { id: 'clothes', name: 'Roupas', icons: ['👕', '👗', '🧢', '👞', '👓', '🧣'] },
+            { id: 'weather', name: 'Clima', icons: ['☀️', '🌧️', '⚡', '❄️', '🌈', '💨'] },
+            { id: 'sweets', name: 'Doces', icons: ['🍫', '🍬', '🍩', '🍪', '🎂', '🍦'] },
+            { id: 'transport', name: 'Trânsito', icons: ['🚗', '🚌', '🚦', '🚲', '🚚', '🛑'] },
+            { id: 'body', name: 'Corpo Humano', icons: ['👀', '👂', '✋', '🦶', '🧠', '🫀'] },
+            { id: 'sea', name: 'Fundo do Mar', icons: ['🐟', '🐙', '🦀', '🐬', '🐳', '🐚'] },
+            { id: 'party', name: 'Festa', icons: ['🎈', '🎁', '🎂', '🎉', '🕯️', '🥂'] },
+            { id: 'school', name: 'Escola', icons: ['🎒', '📚', '🖍️', '📝', '📏', '📎'] },
+            { id: 'bathroom', name: 'Banheiro', icons: ['🚿', '🛁', '🧼', '🧻', '🪥', '🧴'] },
+            { id: 'living', name: 'Sala', icons: ['🛋️', '📺', '🖼️', '🪴', '🕰️', '💡'] },
+            { id: 'bedroom', name: 'Quarto', icons: ['🛏️', '🧸', '⏰', '💤', '👚', '🚪'] },
+            { id: 'camping', name: 'Acampamento', icons: ['⛺', '🔥', '🔦', '🎒', '🪵', '🌭'] },
+            { id: 'shapes', name: 'Formas', icons: ['🔴', '🟦', '🔺', '⭐', '🔷', '🟣'] },
+            { id: 'faces', name: 'Emoções', icons: ['😀', '😢', '😡', '😍', '🤔', '😴'] },
+            { id: 'veggies', name: 'Legumes', icons: ['🥕', '🥦', '🌽', '🍆', '🥔', '🥒'] },
+            { id: 'bakery', name: 'Padaria', icons: ['🥖', '🍞', '🥐', '🥯', '🥞', '🥪'] },
+            { id: 'cleaning', name: 'Limpeza', icons: ['🧹', '🪣', '🧽', '🗑️', '🧴', '🧼'] },
+            { id: 'construction', name: 'Construção', icons: ['🧱', '🏗️', '🚜', '👷', '🚧', '🏚️'] },
+            { id: 'antique', name: 'Coisas Antigas', icons: ['📻', '📼', '☎️', '📺', '🕯️', '📜'] }
+        ];
+
+        // --- COMPONENTES AUXILIARES ---
+
+        const Button = ({ children, onClick, variant = 'primary', size = 'normal', className = '', disabled = false }) => {
+            const baseStyle = "font-bold rounded-2xl shadow-md transition-all active:scale-95 flex items-center justify-center gap-2";
+            
+            const variants = {
+                primary: "bg-orange-500 text-white hover:bg-orange-600 border-b-4 border-orange-700",
+                secondary: "bg-blue-500 text-white hover:bg-blue-600 border-b-4 border-blue-700",
+                success: "bg-green-500 text-white hover:bg-green-600 border-b-4 border-green-700",
+                outline: "bg-white text-gray-700 border-2 border-gray-300 hover:bg-gray-50",
+                ghost: "bg-transparent text-gray-700 hover:bg-gray-100 shadow-none",
+                card: "bg-white text-gray-800 hover:bg-orange-50 border-2 border-gray-200"
+            };
+
+            const sizes = {
+                small: "py-2 px-4 text-sm",
+                normal: "py-3 px-6 text-lg",
+                large: "py-4 px-8 text-xl w-full",
+                huge: "py-6 px-8 text-2xl w-full"
+            };
+
+            return (
+                <button 
+                onClick={onClick} 
+                disabled={disabled}
+                className={`${baseStyle} ${variants[variant]} ${sizes[size]} ${className} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+                >
+                {children}
+                </button>
+            );
+        };
+
+        const Card = ({ content, isSelected, onClick, size = 'normal', isPlaceholder = false }) => {
+            if (isPlaceholder) {
+                return (
+                <div className={`
+                    border-4 border-dashed border-gray-300 rounded-xl bg-gray-50 flex items-center justify-center
+                    ${size === 'large' ? 'w-24 h-32 md:w-32 md:h-44' : 'w-16 h-24 md:w-20 md:h-28'}
+                `}>
+                    <span className="text-gray-300 text-4xl">+</span>
+                </div>
+                );
+            }
+
+            return (
+                <div 
+                onClick={onClick}
+                className={`
+                    relative bg-white rounded-xl shadow-lg flex items-center justify-center cursor-pointer select-none
+                    transition-all duration-300 transform
+                    ${isSelected ? 'ring-4 ring-orange-500 -translate-y-4 scale-110 z-10' : 'hover:-translate-y-1 hover:shadow-xl'}
+                    ${size === 'large' ? 'w-24 h-32 md:w-32 md:h-44 text-5xl md:text-7xl' : 'w-16 h-24 md:w-20 md:h-28 text-3xl md:text-5xl'}
+                    border border-gray-200
+                `}
+                >
+                <div className="absolute top-1 left-1 text-xs opacity-50">Schola</div>
+                <div>{content}</div>
+                <div className="absolute bottom-1 right-1 text-xs opacity-50 rotate-180">Schola</div>
+                </div>
+            );
+        };
+
+        const Confetti = ({ active }) => {
+            if (!active) return null;
+            return (
+                <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden flex justify-center">
+                <div className="absolute top-0 animate-bounce text-4xl" style={{left: '10%', animationDuration: '2s'}}>🎉</div>
+                <div className="absolute top-0 animate-bounce text-4xl" style={{left: '30%', animationDuration: '3s'}}>✨</div>
+                <div className="absolute top-0 animate-bounce text-4xl" style={{left: '50%', animationDuration: '1.5s'}}>💰</div>
+                <div className="absolute top-0 animate-bounce text-4xl" style={{left: '70%', animationDuration: '2.5s'}}>🌟</div>
+                <div className="absolute top-0 animate-bounce text-4xl" style={{left: '90%', animationDuration: '2s'}}>🎉</div>
+                </div>
+            );
+        };
+
+        // --- APLICAÇÃO PRINCIPAL ---
+
+        function App() {
+            const [screen, setScreen] = useState('welcome');
+            const [userData, setUserData] = useState({ name: '', coins: 0 });
+            const [settings, setSettings] = useState({ level: 'easy', theme: THEMES[0], npc: 'sereno', ai: false });
+            
+            const [game, setGame] = useState({
+                deck: [],
+                hand: [],
+                trincaZone: [null, null, null],
+                score: 0,
+                progress: 0,
+                message: '',
+                nearMiss: false,
+                winAnimation: false
+            });
+
+            const [selectedCardIndex, setSelectedCardIndex] = useState(null);
+            const [npcMessage, setNpcMessage] = useState('');
+
+            // --- LOGIC ---
+
+            const generateDeck = (theme) => {
+                const icons = theme.icons;
+                const deck = [];
+                for(let i=0; i<15; i++) {
+                    const icon = icons[i % icons.length];
+                    deck.push({ id: `c-${i}`, content: icon, type: icon });
+                }
+                return deck.sort(() => Math.random() - 0.5);
+            };
+
+            const startGame = () => {
+                const levelConfig = LEVELS[settings.level];
+                const newDeck = generateDeck(settings.theme);
+                const initialHand = newDeck.slice(0, levelConfig.handSize);
+                const remainingDeck = newDeck.slice(levelConfig.handSize);
+
+                setGame({
+                    deck: remainingDeck,
+                    hand: initialHand,
+                    trincaZone: [null, null, null],
+                    score: 0,
+                    progress: 0,
+                    message: 'Bem-vindo!',
+                    nearMiss: false,
+                    winAnimation: false
+                });
+
+                const npc = NPCS[settings.npc];
+                setNpcMessage(npc.quotes.start.replace('{name}', userData.name || 'Amigo'));
+                setScreen('game');
+            };
+
+            const drawCard = () => {
+                if (game.deck.length === 0) {
+                    setNpcMessage("O baralho acabou! Vamos embaralhar as descartadas?");
+                    return;
+                }
+                const newCard = game.deck[0];
+                setGame(prev => ({
+                    ...prev,
+                    hand: [...prev.hand, newCard],
+                    deck: prev.deck.slice(1)
+                }));
+            };
+
+            const handleHandCardClick = (index) => {
+                setSelectedCardIndex(selectedCardIndex === index ? null : index);
+            };
+
+            const handleZoneClick = (zoneIndex) => {
+                if (selectedCardIndex === null) {
+                    if (game.trincaZone[zoneIndex] !== null) {
+                        const cardToReturn = game.trincaZone[zoneIndex];
+                        const newZone = [...game.trincaZone];
+                        newZone[zoneIndex] = null;
+                        
+                        setGame(prev => ({
+                            ...prev,
+                            trincaZone: newZone,
+                            hand: [...prev.hand, cardToReturn]
+                        }));
+                        setGame(prev => ({ ...prev, nearMiss: false }));
+                    }
+                    return;
+                }
+
+                const cardToMove = game.hand[selectedCardIndex];
+                const newZone = [...game.trincaZone];
+                
+                if (newZone[zoneIndex] !== null) {
+                    const oldCard = newZone[zoneIndex];
+                    newZone[zoneIndex] = cardToMove;
+                    
+                    const newHand = [...game.hand];
+                    newHand.splice(selectedCardIndex, 1);
+                    newHand.push(oldCard);
+
+                    setGame(prev => ({
+                        ...prev,
+                        hand: newHand,
+                        trincaZone: newZone
+                    }));
+                } else {
+                    newZone[zoneIndex] = cardToMove;
+                    const newHand = game.hand.filter((_, i) => i !== selectedCardIndex);
+                    
+                    setGame(prev => ({
+                        ...prev,
+                        hand: newHand,
+                        trincaZone: newZone
+                    }));
+                }
+                setSelectedCardIndex(null);
+            };
+
+            useEffect(() => {
+                if (screen !== 'game') return;
+
+                const cardsInZone = game.trincaZone.filter(c => c !== null);
+                
+                if (cardsInZone.length === 2) {
+                    if (cardsInZone[0].type === cardsInZone[1].type) {
+                        setGame(prev => ({ ...prev, nearMiss: true }));
+                        setNpcMessage(NPCS[settings.npc].quotes.near);
+                    }
+                } else if (cardsInZone.length === 3) {
+                    const allMatch = cardsInZone.every(c => c.type === cardsInZone[0].type);
+                    
+                    if (allMatch) {
+                        setGame(prev => ({
+                            ...prev,
+                            winAnimation: true,
+                            nearMiss: false,
+                            score: prev.score + 100,
+                            progress: prev.progress + 1
+                        }));
+                        setNpcMessage(NPCS[settings.npc].quotes.win);
+                        
+                        setTimeout(() => {
+                            const levelTarget = LEVELS[settings.level].target;
+                            if (game.progress + 1 >= levelTarget) {
+                                setScreen('victory');
+                            } else {
+                                let currentDeck = [...game.deck];
+                                let currentHand = [...game.hand];
+                                
+                                while(currentHand.length < LEVELS[settings.level].handSize && currentDeck.length > 0) {
+                                    currentHand.push(currentDeck.shift());
+                                }
+
+                                setGame(prev => ({
+                                    ...prev,
+                                    trincaZone: [null, null, null],
+                                    winAnimation: false,
+                                    hand: currentHand,
+                                    deck: currentDeck
+                                }));
+                            }
+                        }, 2000);
+                    } else {
+                        setGame(prev => ({ ...prev, nearMiss: false }));
+                    }
+                } else {
+                    setGame(prev => ({ ...prev, nearMiss: false }));
+                }
+            }, [game.trincaZone, screen]);
+
+            // --- RENDERERS ---
+
+            const renderHeader = () => (
+                <div className="bg-white shadow-sm p-4 text-center sticky top-0 z-40">
+                    <h1 className="text-xl md:text-2xl font-bold text-indigo-900 font-serif">
+                        Schola da Mente <span className="text-orange-500 text-base block md:inline md:ml-2">– Passatempo Inteligente</span>
+                    </h1>
+                </div>
+            );
+
+            const renderWelcome = () => (
+                <div className="flex flex-col items-center justify-center min-h-[80vh] px-6 text-center space-y-8 animate-fade-in">
+                    <div className="bg-orange-100 p-6 rounded-full">
+                        <Brain className="w-16 h-16 text-orange-600" />
+                    </div>
+                    <h2 className="text-3xl font-bold text-gray-800">Bem-vindo ao Super Trinca</h2>
+                    <p className="text-xl text-gray-600 max-w-md">Exercite sua mente, forme trincas e divirta-se sem pressa.</p>
+                    <Button size="large" onClick={() => setScreen('name')}>Começar</Button>
+                    <button onClick={() => setScreen('howto')} className="text-indigo-600 font-semibold underline mt-4">Como Jogar?</button>
+                </div>
+            );
+
+            const renderName = () => (
+                <div className="flex flex-col items-center justify-center min-h-[60vh] px-6 space-y-6">
+                    <h2 className="text-2xl font-bold text-gray-800">Como posso te chamar?</h2>
+                    <input 
+                        type="text" 
+                        className="w-full max-w-sm p-4 text-2xl border-2 border-indigo-200 rounded-xl text-center focus:border-orange-500 focus:outline-none bg-white"
+                        placeholder="Digite seu nome"
+                        value={userData.name}
+                        onChange={(e) => setUserData({...userData, name: e.target.value})}
+                    />
+                    <Button size="large" disabled={!userData.name.trim()} onClick={() => setScreen('level')}>Continuar</Button>
+                </div>
+            );
+
+            const renderLevel = () => (
+                <div className="flex flex-col items-center px-4 py-6 space-y-6">
+                    <div className="w-full flex justify-between items-center mb-4">
+                        <button onClick={() => setScreen('name')} className="text-gray-500 flex items-center gap-1"><ArrowLeft /> Voltar</button>
+                        <span className="text-orange-600 font-bold">Passo 1 de 3</span>
+                    </div>
+                    <h2 className="text-2xl font-bold text-gray-800 text-center mb-4">Escolha o Nível de Desafio</h2>
+                    <div className="grid gap-4 w-full max-w-md">
+                        {Object.entries(LEVELS).map(([key, lvl]) => (
+                            <button key={key} onClick={() => setSettings({...settings, level: key})} className={`p-6 rounded-xl border-2 text-left transition-all ${settings.level === key ? 'border-orange-500 bg-orange-50 ring-2 ring-orange-200' : 'border-gray-200 bg-white'}`}>
+                                <div className="flex justify-between items-center">
+                                    <span className="text-xl font-bold text-gray-800">{lvl.name}</span>
+                                    {settings.level === key && <Check className="text-orange-500" />}
+                                </div>
+                                <p className="text-gray-600 mt-1 text-lg">{lvl.label}</p>
+                                <p className="text-sm text-gray-400 mt-2">Mão com {lvl.handSize} cartas</p>
+                            </button>
+                        ))}
+                    </div>
+                    <Button size="large" className="mt-8" onClick={() => setScreen('theme')}>Escolher Tema</Button>
+                </div>
+            );
+
+            const renderTheme = () => (
+                <div className="flex flex-col items-center px-4 py-6 h-full">
+                    <div className="w-full flex justify-between items-center mb-2">
+                        <button onClick={() => setScreen('level')} className="text-gray-500 flex items-center gap-1"><ArrowLeft /> Voltar</button>
+                        <span className="text-orange-600 font-bold">Passo 2 de 3</span>
+                    </div>
+                    <h2 className="text-2xl font-bold text-gray-800 mb-6">O que você gosta?</h2>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3 w-full max-w-2xl overflow-y-auto max-h-[50vh] p-2 border border-gray-100 rounded-xl bg-gray-50">
+                        {THEMES.map((theme) => (
+                            <button key={theme.id} onClick={() => setSettings({...settings, theme: theme})} className={`p-3 rounded-xl border transition-all flex flex-col items-center justify-center gap-2 h-28 ${settings.theme.id === theme.id ? 'bg-indigo-100 border-indigo-500 shadow-md' : 'bg-white border-gray-200 hover:bg-gray-50'}`}>
+                                <span className="text-4xl">{theme.icons[0]}</span>
+                                <span className="text-sm font-semibold text-center leading-tight">{theme.name}</span>
+                            </button>
+                        ))}
+                    </div>
+                    <div className="mt-6 w-full max-w-md"><Button size="large" onClick={() => setScreen('mode')}>Próximo</Button></div>
+                </div>
+            );
+
+            const renderMode = () => (
+                <div className="flex flex-col items-center px-4 py-6 space-y-6">
+                    <div className="w-full flex justify-between items-center mb-4">
+                        <button onClick={() => setScreen('theme')} className="text-gray-500 flex items-center gap-1"><ArrowLeft /> Voltar</button>
+                        <span className="text-orange-600 font-bold">Passo 3 de 3</span>
+                    </div>
+                    <h2 className="text-2xl font-bold text-gray-800 text-center">Quem vai te acompanhar?</h2>
+                    <div className="grid gap-4 w-full max-w-md">
+                        {Object.entries(NPCS).map(([key, npc]) => {
+                            const Icon = npc.icon;
+                            return (
+                                <button key={key} onClick={() => setSettings({...settings, npc: key, ai: true})} className={`p-4 rounded-xl border-2 text-left flex items-center gap-4 transition-all ${settings.npc === key ? `border-current ring-2 ring-offset-2 ${npc.style}` : 'border-gray-200 bg-white text-gray-600'}`}>
+                                    <div className={`p-3 rounded-full ${settings.npc === key ? 'bg-white bg-opacity-50' : 'bg-gray-100'}`}><Icon size={32} /></div>
+                                    <div><span className="text-xl font-bold block">{npc.name}</span><span className="text-sm opacity-80">Seu parceiro de jogo</span></div>
+                                </button>
+                            )
+                        })}
+                    </div>
+                    <div className="mt-8 w-full max-w-md"><Button variant="success" size="huge" className="bg-gradient-to-r from-orange-500 to-red-500 border-orange-700 animate-pulse" onClick={startGame}>INICIAR O JOGO</Button></div>
+                </div>
+            );
+
+            const renderHowTo = () => (
+                <div className="flex flex-col items-center px-6 py-8 max-w-lg mx-auto space-y-6">
+                    <h2 className="text-3xl font-bold text-indigo-900">Como Jogar</h2>
+                    <div className="bg-white p-6 rounded-2xl shadow-lg w-full space-y-4">
+                        <div className="flex items-center gap-4"><span className="bg-orange-100 text-orange-800 font-bold w-10 h-10 rounded-full flex items-center justify-center text-xl">1</span><p className="text-lg text-gray-700">Escolha cartas iguais na sua mão.</p></div>
+                        <div className="flex items-center gap-4"><span className="bg-orange-100 text-orange-800 font-bold w-10 h-10 rounded-full flex items-center justify-center text-xl">2</span><p className="text-lg text-gray-700">Toque na carta e depois na <b>Área da Trinca</b>.</p></div>
+                        <div className="flex items-center gap-4"><span className="bg-orange-100 text-orange-800 font-bold w-10 h-10 rounded-full flex items-center justify-center text-xl">3</span><p className="text-lg text-gray-700">Junte <b>3 cartas</b> para ganhar pontos!</p></div>
+                    </div>
+                    <Button onClick={() => setScreen('welcome')}>Voltar ao Início</Button>
+                </div>
+            );
+
+            const renderGame = () => {
+                const npc = NPCS[settings.npc];
+                const levelConfig = LEVELS[settings.level];
+
+                return (
+                    <div className="flex flex-col h-full bg-slate-50 relative overflow-hidden">
+                        <Confetti active={game.winAnimation} />
+                        <div className="bg-white p-2 shadow flex justify-between items-center px-4">
+                            <div className="flex flex-col"><span className="font-bold text-gray-800 text-lg">{userData.name || 'Jogador'}</span><span className="text-xs text-gray-500">{settings.theme.name} • {levelConfig.name}</span></div>
+                            <div className="flex items-center gap-2 bg-yellow-100 px-3 py-1 rounded-full border border-yellow-300"><span className="text-yellow-600">🪙</span><span className="font-bold text-yellow-800">{game.score}</span></div>
+                            <div className="flex gap-2">
+                                <button onClick={() => setScreen('welcome')} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 text-gray-600" title="Voltar ao Menu"><Home size={20} /></button>
+                                <button onClick={() => setScreen('mode')} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 text-gray-600" title="Reiniciar Jogo"><RotateCcw size={20} /></button>
+                            </div>
+                        </div>
+
+                        <div className="px-4 py-2 bg-indigo-50 flex items-center gap-3 border-b border-indigo-100">
+                            <div className={`p-2 rounded-full border-2 border-white shadow-sm ${npc.style.split(' ')[1]}`}><npc.icon size={24} className={npc.style.split(' ')[0]} /></div>
+                            <div className="flex-1"><div className="bg-white p-2 rounded-lg rounded-tl-none shadow-sm text-sm text-gray-700 relative">{npcMessage}</div></div>
+                        </div>
+
+                        <div className="flex-1 flex flex-col items-center justify-center p-2 space-y-4">
+                            <div className="w-full max-w-md px-4">
+                                <div className="flex justify-between text-xs text-gray-500 mb-1"><span>Progresso</span><span>{game.progress}/{levelConfig.target} Trincas</span></div>
+                                <div className="h-4 w-full bg-gray-200 rounded-full overflow-hidden border border-gray-300"><div className="h-full bg-gradient-to-r from-green-400 to-green-600 transition-all duration-1000" style={{ width: `${(game.progress / levelConfig.target) * 100}%` }}></div></div>
+                            </div>
+
+                            <div className="w-full max-w-md">
+                                <div className="text-center mb-2 text-gray-600 font-medium">{game.nearMiss ? <span className="text-orange-600 animate-pulse font-bold">QUASE LÁ!</span> : 'Área da Trinca'}</div>
+                                <div className={`flex justify-center gap-2 md:gap-4 p-4 rounded-2xl transition-colors duration-300 ${game.nearMiss ? 'bg-yellow-100 border-2 border-yellow-400 animate-pulse' : 'bg-indigo-100 border-2 border-dashed border-indigo-300'}`}>
+                                    {[0, 1, 2].map((idx) => (
+                                        <div key={idx} onClick={() => handleZoneClick(idx)} className="relative">
+                                            {game.trincaZone[idx] ? <Card content={game.trincaZone[idx].content} size="large" onClick={(e) => { e.stopPropagation(); handleZoneClick(idx); }} /> : <Card isPlaceholder size="large" />}
+                                            {selectedCardIndex !== null && !game.trincaZone[idx] && <div className="absolute inset-0 bg-orange-200 opacity-30 rounded-xl animate-pulse pointer-events-none" />}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="w-full mt-auto bg-gray-200 p-4 rounded-t-3xl shadow-inner">
+                                <div className="flex justify-between items-center mb-2 px-2">
+                                    <span className="text-gray-600 font-bold">Sua Mão</span>
+                                    <button onClick={drawCard} disabled={game.deck.length === 0} className="flex items-center gap-1 text-sm bg-white px-3 py-1 rounded-full shadow border text-indigo-600"><span>+ Cartas</span><span className="font-mono bg-indigo-100 px-1 rounded">{game.deck.length}</span></button>
+                                </div>
+                                <div className="flex overflow-x-auto pb-4 pt-2 gap-2 px-2 snap-x hide-scrollbar">
+                                    {game.hand.map((card, index) => (
+                                        <div key={card.id + index} className="snap-center shrink-0"><Card content={card.content} isSelected={selectedCardIndex === index} onClick={() => handleHandCardClick(index)} /></div>
+                                    ))}
+                                </div>
+                                <p className="text-center text-xs text-gray-500 mt-2 px-4">Toque na carta, depois no quadrado pontilhado acima. Você deve formar 3 cartas iguais, a trinca.</p>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            const renderVictory = () => (
+                <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-indigo-50 to-orange-50 px-6 animate-fade-in">
+                    <Confetti active={true} />
+                    <Trophy className="w-24 h-24 text-yellow-500 mb-6 drop-shadow-lg" />
+                    <h1 className="text-4xl font-bold text-indigo-900 text-center mb-2">Parabéns, {userData.name}!</h1>
+                    <p className="text-xl text-gray-600 mb-8 text-center">Sua mente brilhou hoje!</p>
+                    <div className="bg-white p-6 rounded-2xl shadow-xl w-full max-w-sm mb-8 transform rotate-1">
+                        <div className="flex justify-between items-center mb-4 border-b pb-4"><span className="text-gray-600">Total de Moedas</span><span className="text-2xl font-bold text-yellow-600">{game.score}</span></div>
+                        <div className="flex justify-center gap-4"><div className="text-center"><div className="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-1">🥉</div><span className="text-xs font-bold text-gray-500">Bronze</span></div></div>
+                    </div>
+                    <div className="space-y-4 w-full max-w-sm z-10">
+                        <Button size="large" onClick={startGame}>Reiniciar jogo</Button>
+                        <Button variant="outline" size="large" onClick={() => setScreen('welcome')}>RETORNAR AO MENU</Button>
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="font-sans antialiased text-gray-900 bg-slate-50 min-h-screen flex flex-col md:max-w-md md:mx-auto md:shadow-2xl md:border-x border-gray-200">
+                    {screen !== 'game' && renderHeader()}
+                    <main className="flex-1 flex flex-col">
+                        {screen === 'welcome' && renderWelcome()}
+                        {screen === 'name' && renderName()}
+                        {screen === 'level' && renderLevel()}
+                        {screen === 'theme' && renderTheme()}
+                        {screen === 'mode' && renderMode()}
+                        {screen === 'howto' && renderHowTo()}
+                        {screen === 'game' && renderGame()}
+                        {screen === 'victory' && renderVictory()}
+                    </main>
+                </div>
+            );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
